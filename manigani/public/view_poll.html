@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vote Now</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="../assets/style.css">
+    <script src="../assets/mock_api.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            max-width: 800px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            background-color: #f9f9f9;
+        }
+
+        .card {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .poll-container {
+            display: flex;
+            gap: 2rem;
+            margin-top: 1.5rem;
+        }
+
+        .vote-section,
+        .result-section {
+            flex: 1;
+        }
+
+        .option-btn {
+            display: block;
+            width: 100%;
+            padding: 1rem;
+            margin-bottom: 0.8rem;
+            background: #fff;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 1rem;
+            transition: all 0.2s;
+        }
+
+        .option-btn:hover {
+            background: #f0f7ff;
+            border-color: #1a73e8;
+            color: #1a73e8;
+        }
+
+        .result-section {
+            background: #fff;
+            padding: 1rem;
+            border-radius: 8px;
+        }
+
+        h1 {
+            color: #333;
+            margin-top: 0;
+        }
+
+        h3 {
+            color: #555;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 0.5rem;
+        }
+
+        #message {
+            margin-top: 1rem;
+            font-weight: bold;
+            min-height: 1.5rem;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-bottom: 1rem;
+            color: #666;
+            text-decoration: none;
+        }
+
+        .back-link:hover {
+            color: #333;
+        }
+
+        @media (max-width: 600px) {
+            .poll-container {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <a href="index.html" class="back-link">&larr; Back to Polls</a>
+
+    <div class="card">
+        <h1 id="pollQuestion">Loading Poll...</h1>
+
+        <div class="poll-container">
+            <div class="vote-section" id="voteSection">
+                <h3>Cast your vote</h3>
+                <div id="optionsList"></div>
+                <p id="voteMessage"></p>
+            </div>
+
+            <div class="result-section">
+                <h3>Live Results</h3>
+                <canvas id="resultsChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const pollId = urlParams.get('id');
+        let myChart = null;
+
+        if (!pollId) {
+            document.body.innerHTML = '<div class="card"><h1>Error: No poll ID provided</h1><a href="index.html">Go Back</a></div>';
+        } else {
+            loadPollData();
+            // Real-time update every 1 second
+            setInterval(fetchResults, 1000);
+        }
+
+        async function loadPollData() {
+            await fetchResults(); // Initial load
+        }
+
+        async function fetchResults() {
+            try {
+                // Using Mock/Local API for GitHub Pages
+                const data = await MockAPI.getResult(pollId);
+
+                if (data.error) {
+                    console.error(data.error);
+                    return;
+                }
+
+                document.getElementById('pollQuestion').innerText = data.question;
+
+                // Render Voting Options
+                const optionsList = document.getElementById('optionsList');
+                if (optionsList.innerHTML === '') {
+                    data.options.forEach(opt => {
+                        const btn = document.createElement('button');
+                        btn.className = 'option-btn';
+                        btn.innerText = opt.option_text;
+                        btn.onclick = () => castVote(opt.id);
+                        optionsList.appendChild(btn);
+                    });
+                }
+
+                updateChart(data.options);
+
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function castVote(optionId) {
+            const msg = document.getElementById('voteMessage');
+            msg.innerText = 'Voting...';
+            msg.style.color = '#666';
+
+            try {
+                const result = await MockAPI.vote(pollId, optionId);
+
+                if (result.success) {
+                    msg.innerText = 'Success: ' + (result.message || 'Vote recorded');
+                    msg.style.color = '#28a745';
+                    fetchResults(); // Update chart immediately
+                } else {
+                    msg.innerText = result.error || 'Failed to vote';
+                    msg.style.color = '#dc3545';
+                }
+            } catch (e) {
+                msg.innerText = 'Network Error';
+                msg.style.color = '#dc3545';
+            }
+        }
+
+        function updateChart(results) {
+            const labels = results.map(r => r.option_text);
+            const votes = results.map(r => r.votes);
+
+            if (myChart) {
+                myChart.data.labels = labels;
+                myChart.data.datasets[0].data = votes;
+                myChart.update();
+            } else {
+                const ctx = document.getElementById('resultsChart').getContext('2d');
+                myChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Votes',
+                            data: votes,
+                            backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                            borderColor: 'rgba(54, 162, 235, 1)',
+                            borderWidth: 1,
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } }
+                        }
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+
+</html>

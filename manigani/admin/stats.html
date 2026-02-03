@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Poll Stats</title>
+    <link rel="stylesheet" href="../assets/style.css">
+    <script src="../assets/mock_api.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+            background: #f4f6f9;
+        }
+
+        .card {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+
+        select {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 1rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background-color: #f8f9fa;
+            color: #333;
+        }
+
+        tr:hover {
+            background-color: #f1f1f1;
+        }
+
+        .nav {
+            margin-bottom: 1rem;
+        }
+
+        .nav a {
+            margin-right: 15px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="nav">
+        <a href="index.html">&larr; Create Poll</a>
+        <a href="../public/index.html">Public Site</a>
+    </div>
+
+    <div class="card">
+        <h1>Poll Statistics</h1>
+
+        <label for="pollSelect">Select Poll:</label>
+        <select id="pollSelect" onchange="loadStats()">
+            <option value="">-- Select a Poll --</option>
+        </select>
+
+        <h2 id="pollTitle"></h2>
+        <table id="statsTable">
+            <thead>
+                <tr>
+                    <th>IP Address</th>
+                    <th>Option Selected</th>
+                    <th>Date/Time</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td colspan="5">Select a poll to view stats.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // Load polls into dropdown
+        async function loadPolls() {
+            try {
+                // MockAPI call
+                const data = await MockAPI.getPolls();
+
+                if (data.success) {
+                    const select = document.getElementById('pollSelect');
+                    data.polls.forEach(poll => {
+                        const option = document.createElement('option');
+                        option.value = poll.id;
+                        option.textContent = poll.question;
+                        select.appendChild(option);
+                    });
+                }
+            } catch (e) {
+                console.error("Error loading polls:", e);
+            }
+        }
+
+        async function loadStats() {
+            const pollId = document.getElementById('pollSelect').value;
+            const tbody = document.querySelector('#statsTable tbody');
+            const title = document.getElementById('pollTitle');
+
+            if (!pollId) {
+                tbody.innerHTML = '<tr><td colspan="5">Select a poll to view stats.</td></tr>';
+                title.textContent = '';
+                return;
+            }
+
+            try {
+                const data = await MockAPI.getAdminStats(pollId);
+
+                if (data.error) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="error">${data.error}</td></tr>`;
+                    return;
+                }
+
+                title.textContent = data.question;
+                tbody.innerHTML = '';
+
+                if (data.votes.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5">No votes recorded yet.</td></tr>';
+                    return;
+                }
+
+                data.votes.forEach(vote => {
+                    const row = document.createElement('tr');
+
+                    let actionHtml = '-';
+                    if (vote.status === 'active') {
+                        actionHtml = `<button class="revoke-btn" onclick="revokeVote('${vote.ip_address}', ${pollId})">Release IP</button>`;
+                    }
+
+                    row.innerHTML = `
+                        <td>${vote.ip_address}</td>
+                        <td>${vote.option_text}</td>
+                        <td>${vote.created_at}</td>
+                        <td>${vote.status}</td>
+                        <td>${actionHtml}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+
+            } catch (e) {
+                console.error(e);
+                tbody.innerHTML = '<tr><td colspan="5">Error loading stats.</td></tr>';
+            }
+        }
+
+        async function revokeVote(ip, pollId) {
+            if (!confirm(`Are you sure you want to release vote for IP: ${ip}?`)) return;
+
+            try {
+                const data = await MockAPI.releaseIP(pollId, ip);
+                if (data.success) {
+                    alert('IP Released Successfully');
+                    loadStats(); // Reload table
+                } else {
+                    alert('Error: ' + (data.error || 'Failed to release IP'));
+                }
+            } catch (e) {
+                alert('Network Error');
+            }
+        }
+
+        loadPolls();
+    </script>
+</body>
+
+</html>

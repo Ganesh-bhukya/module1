@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Active Polls</title>
+    <link rel="stylesheet" href="../assets/style.css">
+    <script src="../assets/mock_api.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f4f6f9;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            margin-top: 0;
+            color: #333;
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        li {
+            margin-bottom: 1rem;
+        }
+
+        a {
+            display: block;
+            padding: 1rem;
+            background: #e8f0fe;
+            color: #1a73e8;
+            text-decoration: none;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+
+        a:hover {
+            background: #d2e3fc;
+        }
+
+        .loading {
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Active Polls</h1>
+        <ul id="pollsList">
+            <li class="loading">Loading polls...</li>
+        </ul>
+    </div>
+
+    <script>
+        async function fetchPolls() {
+            try {
+                const data = await MockAPI.getPolls();
+                const list = document.getElementById('pollsList');
+                list.innerHTML = '';
+
+                if (data.success && data.polls.length > 0) {
+                    data.polls.forEach(poll => {
+                        const li = document.createElement('li');
+                        const a = document.createElement('a');
+                        a.href = `view_poll.html?id=${poll.id}`;
+                        a.textContent = poll.question;
+                        li.appendChild(a);
+                        list.appendChild(li);
+                    });
+                } else {
+                    list.innerHTML = '<li>No active polls found.</li>';
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('pollsList').innerHTML = '<li>Error loading polls.</li>';
+            }
+        }
+
+        fetchPolls();
+    </script>
+</body>
+
+</html>
